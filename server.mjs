@@ -135,6 +135,7 @@ server.on('error', e => {
   process.exit(1);
 });
 
+server.requestTimeout = 10 * 60 * 1000;   // Brain research runs a local 35B model and can take minutes
 server.listen(PORT, HOST, async () => {
   const { aiProvider } = await import('./api/_ai.js');
   const ai = aiProvider();

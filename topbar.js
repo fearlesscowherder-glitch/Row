@@ -223,6 +223,7 @@ body.topbar-modal-open {
     <a href="calendar.html" data-page="calendar">Calendar</a>
     <a href="lists.html" data-page="lists">Lists</a>
     <a href="mind.html" data-page="mind">Mind</a>
+    <a href="brain.html" data-page="brain">Brain</a>
     <a href="gym.html" data-page="gym">Workouts</a>
   </nav>
 </header>

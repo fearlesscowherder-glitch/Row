@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<title>Brain</title>
+<link rel="stylesheet" href="app.css">
+<script src="topbar.js" defer></script>
+<script src="app-core.js"></script>
+<style>
+  .stat-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-card .stat-num {
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-card .stat-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .search-wrap {
+    position: relative;
+    margin-bottom: 20px;
+  }
+  .search-wrap .input {
+    width: 100%;
+  }
+  .search-results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--card);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+    z-index: 100;
+    display: none;
+  }
+  .search-results.open { display: block; }
+  .search-results .sr-item {
+    padding: 10px 14px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+  .search-results .sr-item:hover { background: var(--card-hover); }
+  .search-results .sr-item:last-child { border-bottom: none; }
+  .search-results .sr-title { color: var(--text-primary); font-weight: 500; }
+  .search-results .sr-meta { color: var(--text-tertiary); font-size: 12px; margin-top: 2px; }
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    margin-bottom: 12px;
+  }
+  .canvas-wrap canvas {
+    width: 100%;
+    height: 260px;
+    display: block;
+    border-radius: 8px;
+    background: rgba(0,0,0,0.3);
+  }
+  @media (max-width: 500px) {
+    .canvas-wrap canvas { height: 200px; }
+  }
+  .graph-tooltip {
+    position: absolute;
+    background: var(--card);
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    pointer-events: none;
+    z-index: 50;
+    white-space: nowrap;
+    display: none;
+  }
+  .legend-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .legend-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 3px 10px;
+  }
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .ask-area {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .ask-area .textarea {
+    min-height: 80px;
+    resize: vertical;
+  }
+  .thinking-indicator {
+    font-size: 13px;
+    color: var(--text-tertiary);
+    font-style: italic;
+  }
+  .answer-block {
+    margin-top: 12px;
+    line-height: 1.6;
+    font-size: 14px;
+    color: var(--text-primary);
+  }
+  .answer-block p { margin: 0 0 10px; }
+  .answer-block ul { margin: 0 0 10px; padding-left: 20px; }
+  .answer-block sup.cite {
+    color: var(--accent);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 11px;
+  }
+  .evidence-list {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .evidence-item {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+  .evidence-item .ev-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .evidence-item .ev-num {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .evidence-item .ev-title {
+    font-size: 13px;
+    color: var(--text-primary);
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+  }
+  .evidence-item .ev-quote {
+    font-size: 13px;
+    color: var(--text-secondary);
+    border-left: 3px solid var(--line-strong);
+    padding-left: 10px;
+    margin-top: 6px;
+  }
+  .today-section {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .agenda-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .agenda-list li {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .agenda-list li:last-child { border-bottom: none; }
+  .quick-add-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .quick-add-row .input { flex: 1; }
+  .ideas-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 12px;
+  }
+  .idea-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .idea-card .idea-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+  }
+  .idea-card .idea-body {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+  }
+  .idea-card .idea-evidence {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .drawer-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 200;
+    display: none;
+  }
+  .drawer-overlay.open { display: block; }
+  .drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 420px;
+    max-width: 100vw;
+    background: var(--bg);
+    border-left: 1px solid var(--line-strong);
+    z-index: 201;
+    transform: translateX(100%);
+    transition: transform 0.25s ease;
+    overflow-y: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .drawer.open { transform: translateX(0); }
+  @media (max-width: 600px) {
+    .drawer { width: 100vw; }
+  }
+  .drawer-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 22px;
+    cursor: pointer;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+  }
+  .drawer-close:hover { background: var(--card); }
+  .drawer h2 {
+    font-size: 20px;
+    color: var(--text-primary);
+    margin: 0;
+    padding-right: 40px;
+  }
+  .drawer .drawer-meta {
+    font-size: 13px;
+    color: var(--text-tertiary);
+  }
+  .drawer .drawer-summary {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+  .drawer .drawer-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .drawer .drawer-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="page-head">
+    <div>
+      <h1 class="page-title">Brain</h1>
+      <div class="page-sub">Everything on this PC, organised by your local AI. Ask it anything — answers cite your own files.</div>
+    </div>
+  </div>
+  <div id="err-banner" class="banner err hidden">Second Brain isn't reachable from here. It runs on your PC and starts at logon.</div>
+  <div id="main-content" class="hidden">
+    <!-- Search -->
+    <div class="search-wrap">
+      <input class="input" type="text" id="search-input" placeholder="Search everything…" autocomplete="off">
+      <div class="search-results" id="search-results"></div>
+    </div>
+
+    <!-- 1. Stat strip -->
+    <div class="stat-strip" id="stat-strip"></div>
+
+    <!-- 2. Stream / Graph -->
+    <div class="card" id="graph-card">
+      <div class="section-title">Stream</div>
+      <div class="canvas-wrap" id="canvas-wrap">
+        <canvas id="graph-canvas"></canvas>
+        <div class="graph-tooltip" id="graph-tooltip"></div>
+      </div>
+      <div class="legend-wrap" id="graph-legend"></div>
+    </div>
+
+    <!-- 3. Ask your brain -->
+    <div class="card" id="ask-card">
+      <div class="section-title">Ask your brain</div>
+      <div class="ask-area">
+        <textarea class="textarea" id="ask-input" placeholder="Ask anything about your files, notes, or knowledge…"></textarea>
+        <div class="row" style="gap:8px;align-items:center;">
+          <button class="btn btn-primary" id="ask-btn">Ask</button>
+          <span class="thinking-indicator hidden" id="ask-thinking"></span>
+        </div>
+        <div class="answer-block hidden" id="ask-answer"></div>
+        <div class="evidence-list hidden" id="ask-evidence"></div>
+        <div class="hidden" id="ask-save-row">
+          <button class="btn btn-ghost btn-sm" id="save-note-btn">Save as brain note</button>
+          <span class="muted" style="font-size:12px;margin-left:8px;">Written by your local AI</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Today from your brain -->
+    <div class="card" id="today-card">
+      <div class="section-title">Today from your brain</div>
+      <div class="today-section" id="today-section"></div>
+      <div class="quick-add-row">
+        <input class="input" type="text" id="quick-task-input" placeholder="Add a task to the brain…">
+        <button class="btn btn-primary btn-sm" id="quick-task-btn">Add</button>
+      </div>
+    </div>
+
+    <!-- 5. Ideas -->
+    <div class="card" id="ideas-card">
+      <div class="section-title">Ideas</div>
+      <div class="ideas-grid" id="ideas-grid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 6. Detail drawer -->
+<div class="drawer-overlay" id="drawer-overlay"></div>
+<div class="drawer" id="drawer">
+  <button class="drawer-close" id="drawer-close">&times;</button>
+  <div id="drawer-content"></div>
+</div>
+
+<script>
+(async function() {
+  'use strict';
+
+  // Utility
+  function esc(s) {
+    if (s == null) return '';
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  function brainGet(path, params) {
+    let qs = 'p=' + encodeURIComponent(path);
+    if (params) {
+      for (const [k, v] of Object.entries(params)) {
+        qs += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(v);
+      }
+    }
+    return App.api('/api/brain?' + qs);
+  }
+
+  function brainPost(path, body) {
+    return App.api('/api/brain?p=' + encodeURIComponent(path), { method: 'POST', body: body });
+  }
+
+  // State
+  let graphData = null;
+  let statusData = null;
+  let searchTimer = null;
+  let askTimer = null;
+  let askStartTime = 0;
+  let lastAnswer = null;
+  let lastQuestion = '';
+
+  // Check status
+  try {
+    statusData = await brainGet('/api/status');
+    if (!statusData || statusData.available === false) throw new Error('unavailable');
+  } catch(e) {
+    document.getElementById('err-banner').classList.remove('hidden');
+    return;
+  }
+
+  document.getElementById('main-content').classList.remove('hidden');
+
+  // 1. Stat strip
+  function renderStats() {
+    const s = statusData;
+    const stats = [
+      { label: 'Memories', value: s.entries != null ? s.entries : '—' },
+      { label: 'Topics', value: s.topics != null ? s.topics : '—' },
+      { label: 'Connections', value: s.links != null ? s.links : '—' },
+      { label: 'Waiting for AI', value: s.ai_todo != null ? s.ai_todo : '—' }
+    ];
+    const el = document.getElementById('stat-strip');
+    el.innerHTML = stats.map(s => `<div class="stat-card"><div class="stat-num">${esc(typeof s.value === 'number' ? s.value.toLocaleString() : s.value)}</div><div class="stat-label">${esc(s.label)}</div></div>`).join('');
+  }
+  renderStats();
+
+  // 2. Graph canvas
+  let canvasNodes = []; // {x, y, color, alpha, title, type}
+  let gridIndex = {}; // coarse grid for hover
+
+  async function loadGraph() {
+    try {
+      graphData = await brainGet('/api/graph');
+    } catch(e) {
+      graphData = { topics: [], nodes: [], links: [] };
+    }
+    drawGraph();
+    renderLegend();
+  }
+
+  function drawGraph() {
+    const canvas = document.getElementById('graph-canvas');
+    const wrap = document.getElementById('canvas-wrap');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = rect.width;
+    const h = rect.height;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    if (!graphData || !graphData.nodes || graphData.nodes.length === 0) return;
+
+    const nodes = graphData.nodes;
+    const links = graphData.links || [];
+    const topics = graphData.topics || [];
+    const pad = 12;
+
+    // Compute ranges
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const n of nodes) {
+      if (n[1] < minX) minX = n[1];
+      if (n[1] > maxX) maxX = n[1];
+      if (n[2] < minY) minY = n[2];
+      if (n[2] > maxY) maxY = n[2];
+    }
+    const rangeX = maxX - minX || 1;
+    const rangeY = maxY - minY || 1;
+
+    // Map nodes to canvas coords
+    canvasNodes = [];
+    gridIndex = {};
+    const cellSize = 20;
+
+    for (const n of nodes) {
+      const nx = pad + ((n[1] - minX) / rangeX) * (w - 2 * pad);
+      const ny = pad + ((maxY - n[2]) / rangeY) * (h - 2 * pad);   // data y points up
+      const tIdx = n[4];
+      let color = 'rgba(255,255,255,0.75)';
+      let alpha = 0.75;
+      if (tIdx != null && topics[tIdx]) {
+        const t = topics[tIdx];
+        color = t.color || 'rgba(255,255,255,0.75)';
+        if (t.auto) alpha = 0.4;
+      }
+      canvasNodes.push({ x: nx, y: ny, color, alpha, title: n[6] || '', type: n[7] || '', id: n[0] });
+      // Grid index
+      const gx = Math.floor(nx / cellSize);
+      const gy = Math.floor(ny / cellSize);
+      const key = gx + ',' + gy;
+      if (!gridIndex[key]) gridIndex[key] = [];
+      gridIndex[key].push(canvasNodes.length - 1);
+    }
+
+    // Draw links
+    ctx.strokeStyle = 'rgba(255,255,255,0.025)';
+    ctx.lineWidth = 0.5;
+    for (const l of links) {
+      const ai = l[0], bi = l[1];          // links hold node indices
+      if (canvasNodes[ai] && canvasNodes[bi]) {
+        ctx.beginPath();
+        ctx.moveTo(canvasNodes[ai].x, canvasNodes[ai].y);
+        ctx.lineTo(canvasNodes[bi].x, canvasNodes[bi].y);
+        ctx.stroke();
+      }
+    }
+
+    // Draw nodes
+    for (const n of canvasNodes) {
+      ctx.globalAlpha = n.alpha;
+      ctx.fillStyle = n.color;
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function renderLegend() {
+    if (!graphData || !graphData.topics) return;
+    const topics = graphData.topics;
+    // Sort by node count descending, take top 8
+    const counts = topics.map((t, i) => ({ i, name: t.name, color: t.color, count: 0 }));
+    if (graphData.nodes) {
+      for (const n of graphData.nodes) {
+        const ti = n[5];
+        if (ti != null && counts[ti]) counts[ti].count++;
+      }
+    }
+    counts.sort((a, b) => b.count - a.count);
+    const top = counts.slice(0, 8);
+    const el = document.getElementById('graph-legend');
+    el.innerHTML = top.map(t => `<span class="legend-chip"><span class="legend-dot" style="background:${esc(t.color)}"></span>${esc(t.name)}</span>`).join('');
+  }
+
+  // Graph hover/click
+  const canvasEl = document.getElementById('graph-canvas');
+  const tooltipEl = document.getElementById('graph-tooltip');
+
+  canvasEl.addEventListener('pointermove', function(e) {
+    const rect = canvasEl.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const cellSize = 20;
+    const gx = Math.floor(mx / cellSize);
+    const gy = Math.floor(my / cellSize);
+    let found = null;
+    // Check surrounding cells
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const key = (gx + dx) + ',' + (gy + dy);
+        const indices = gridIndex[key];
+        if (indices) {
+          for (const idx of indices) {
+            const n = canvasNodes[idx];
+            const dist = Math.sqrt((n.x - mx) ** 2 + (n.y - my) ** 2);
+            if (dist <= 6) { found = n; break; }
+          }
+          if (found) break;
+        }
+      }
+      if (found) break;
+    }
+    if (found) {
+      tooltipEl.textContent = found.title + (found.type ? ' · ' + found.type : '');
+      tooltipEl.style.display = 'block';
+      tooltipEl.style.left = (found.x + 8) + 'px';
+      tooltipEl.style.top = (found.y - 24) + 'px';
+      canvasEl.style.cursor = 'pointer';
+    } else {
+      tooltipEl.style.display = 'none';
+      canvasEl.style.cursor = 'default';
+    }
+  });
+
+  canvasEl.addEventListener('pointerleave', function() {
+    tooltipEl.style.display = 'none';
+    canvasEl.style.cursor = 'default';
+  });
+
+  canvasEl.addEventListener('click', function(e) {
+    const rect = canvasEl.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const cellSize = 20;
+    const gx = Math.floor(mx / cellSize);
+    const gy = Math.floor(my / cellSize);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const key = (gx + dx) + ',' + (gy + dy);
+        const indices = gridIndex[key];
+        if (indices) {
+          for (const idx of indices) {
+            const n = canvasNodes[idx];
+            const dist = Math.sqrt((n.x - mx) ** 2 + (n.y - my) ** 2);
+            if (dist <= 6) { openDetail(n.id); return; }
+          }
+        }
+      }
+    }
+  });
+
+  window.addEventListener('resize', drawGraph);
+  loadGraph();
+
+  // 3. Ask your brain
+  const askInput = document.getElementById('ask-input');
+  const askBtn = document.getElementById('ask-btn');
+  const askThinking = document.getElementById('ask-thinking');
+  const askAnswer = document.getElementById('ask-answer');
+  const askEvidence = document.getElementById('ask-evidence');
+  const askSaveRow = document.getElementById('ask-save-row');
+
+  askInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      doAsk();
+    }
+  });
+  askBtn.addEventListener('click', doAsk);
+
+  async function doAsk() {
+    const q = askInput.value.trim();
+    if (!q) return;
+    lastQuestion = q;
+    askBtn.disabled = true;
+    askThinking.classList.remove('hidden');
+    askThinking.textContent = 'Thinking on your PC… 0s';
+    askAnswer.classList.add('hidden');
+    askEvidence.classList.add('hidden');
+    askSaveRow.classList.add('hidden');
+    askStartTime = Date.now();
+
+    askTimer = setInterval(() => {
+      const s = Math.round((Date.now() - askStartTime) / 1000);
+      askThinking.textContent = 'Thinking on your PC… ' + s + 's';
+    }, 1000);
+
+    try {
+      const result = await brainPost('/api/research', { question: q });
+      clearInterval(askTimer);
+      askThinking.classList.add('hidden');
+      askBtn.disabled = false;
+      lastAnswer = result;
+      renderAnswer(result);
+    } catch(e) {
+      clearInterval(askTimer);
+      askThinking.classList.add('hidden');
+      askBtn.disabled = false;
+      askAnswer.classList.remove('hidden');
+      askAnswer.innerHTML = '<p style="color:var(--danger);">Error: ' + esc(e.message || 'Research failed') + '</p>';
+    }
+  }
+
+  function renderAnswer(result) {
+    if (!result) return;
+    const raw = result.answer || '';
+    const html = safeMarkdown(raw);
+    askAnswer.innerHTML = html;
+    askAnswer.classList.remove('hidden');
+
+    // Evidence
+    const ev = result.evidence || [];
+    if (ev.length > 0) {
+      askEvidence.innerHTML = ev.map(e => {
+        const badge = e.verified ? '<span class="badge ok">verified</span>' : '<span class="badge soon">paraphrased</span>';
+        return `<div class="evidence-item">
+          <div class="ev-header"><span class="ev-num">[${esc(e.n)}]</span><span class="ev-title" data-id="${esc(e.id)}">${esc(e.title)}</span>${badge}</div>
+          ${e.quote ? '<div class="ev-quote">' + esc(e.quote) + '</div>' : ''}
+        </div>`;
+      }).join('');
+      askEvidence.classList.remove('hidden');
+      // Click evidence titles
+      askEvidence.querySelectorAll('.ev-title').forEach(el => {
+        el.addEventListener('click', () => openDetail(el.dataset.id));
+      });
+    } else {
+      askEvidence.classList.add('hidden');
+    }
+
+    askSaveRow.classList.remove('hidden');
+  }
+
+  function safeMarkdown(md) {
+    let s = esc(md);
+    // Bold
+    s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    // Citations [n]
+    s = s.replace(/\[(\d+)\]/g, '<sup class="cite">[$1]</sup>');
+    // Split into paragraphs
+    const blocks = s.split(/\n\n+/);
+    let html = '';
+    for (const block of blocks) {
+      const lines = block.split('\n');
+      // Check if bullet list
+      const isBullet = lines.every(l => l.trim().startsWith('- ') || l.trim() === '');
+      if (isBullet && lines.some(l => l.trim().startsWith('- '))) {
+        html += '<ul>';
+        for (const l of lines) {
+          if (l.trim().startsWith('- ')) html += '<li>' + l.trim().slice(2) + '</li>';
+        }
+        html += '</ul>';
+      } else {
+        html += '<p>' + block.replace(/\n/g, '<br>') + '</p>';
+      }
+    }
+    return html;
+  }
+
+  // Save as note
+  document.getElementById('save-note-btn').addEventListener('click', async function() {
+    if (!lastAnswer || !lastQuestion) return;
+    try {
+      await brainPost('/api/note/save', { title: lastQuestion, body: lastAnswer.answer || '' });
+      this.textContent = 'Saved ✓';
+      this.disabled = true;
+    } catch(e) {
+      this.textContent = 'Save failed';
+    }
+  });
+
+  // 4. Today from your brain
+  async function loadToday() {
+    try {
+      const data = await brainGet('/api/today');
+      renderToday(data);
+    } catch(e) { /* silent */ }
+  }
+
+  function renderToday(data) {
+    if (!data) return;
+    const el = document.getElementById('today-section');
+    let html = '';
+
+    // Agenda
+    const agenda = data.agenda || {};
+    const overdue = agenda.overdue || [];
+    const today = agenda.today || [];
+    const upcoming = agenda.upcoming || [];
+
+    html += '<div><div class="section-title">Agenda</div>';
+    if (overdue.length === 0 && today.length === 0 && upcoming.length === 0) {
+      html += '<div class="empty">Nothing scheduled.</div>';
+    } else {
+      html += '<ul class="agenda-list">';
+      for (const t of overdue) {
+        html += `<li><span class="badge late">overdue</span> ${esc(t.title || t)}</li>`;
+      }
+      for (const t of today) {
+        html += `<li><span class="badge soon">today</span> ${esc(t.title || t)}</li>`;
+      }
+      for (const t of upcoming) {
+        html += `<li><span class="badge ok">upcoming</span> ${esc(t.title || t)}</li>`;
+      }
+      html += '</ul>';
+    }
+    html += '</div>';
+
+    // Recently added
+    const recent = data.recent || [];
+    html += '<div><div class="section-title">Recently added</div>';
+    if (recent.length === 0) {
+      html += '<div class="empty">Nothing recent.</div>';
+    } else {
+      html += '<ul class="agenda-list">';
+      for (const r of recent) {
+        html += `<li><span class="chip" data-id="${esc(r.id)}" style="cursor:pointer;">${esc(r.title)}</span><span class="muted" style="font-size:12px;">${esc(r.type || '')}</span></li>`;
+      }
+      html += '</ul>';
+    }
+    html += '</div>';
+
+    el.innerHTML = html;
+    el.querySelectorAll('.chip[data-id]').forEach(c => {
+      c.addEventListener('click', () => openDetail(c.dataset.id));
+    });
+  }
+
+  // Quick add task
+  const quickTaskInput = document.getElementById('quick-task-input');
+  const quickTaskBtn = document.getElementById('quick-task-btn');
+
+  quickTaskBtn.addEventListener('click', addQuickTask);
+  quickTaskInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') addQuickTask();
+  });
+
+  async function addQuickTask() {
+    const title = quickTaskInput.value.trim();
+    if (!title) return;
+    try {
+      await brainPost('/api/task/save', { title });
+      quickTaskInput.value = '';
+      loadToday();
+    } catch(e) { /* silent */ }
+  }
+
+  loadToday();
+
+  // 5. Ideas
+  async function loadIdeas() {
+    try {
+      const ideas = await brainGet('/api/ideas');
+      renderIdeas(ideas);
+    } catch(e) {
+      renderIdeas([]);
+    }
+  }
+
+  function renderIdeas(ideas) {
+    const el = document.getElementById('ideas-grid');
+    if (!ideas || ideas.length === 0) {
+      el.innerHTML = '<div class="empty">Ideas appear after the nightly pass.</div>';
+      return;
+    }
+    const top = ideas.slice(0, 4);
+    el.innerHTML = top.map(idea => {
+      const body = (idea.body || '').slice(0, 180);
+      const evChips = (idea.evidence || []).map(e =>
+        `<span class="chip" data-id="${esc(e.id)}" style="cursor:pointer;">${esc(e.title)}</span>`
+      ).join('');
+      return `<div class="idea-card">
+        <div class="idea-title">${esc(idea.title)}</div>
+        <div class="idea-body">${esc(body)}${(idea.body||'').length > 180 ? '…' : ''}</div>
+        <div class="idea-evidence">${evChips}</div>
+      </div>`;
+    }).join('');
+    el.querySelectorAll('.chip[data-id]').forEach(c => {
+      c.addEventListener('click', () => openDetail(c.dataset.id));
+    });
+  }
+
+  loadIdeas();
+
+  // 6. Detail drawer
+  const drawer = document.getElementById('drawer');
+  const drawerOverlay = document.getElementById('drawer-overlay');
+  const drawerContent = document.getElementById('drawer-content');
+  const drawerClose = document.getElementById('drawer-close');
+
+  drawerClose.addEventListener('click', closeDrawer);
+  drawerOverlay.addEventListener('click', closeDrawer);
+
+  function closeDrawer() {
+    drawer.classList.remove('open');
+    drawerOverlay.classList.remove('open');
+  }
+
+  async function openDetail(id) {
+    if (!id) return;
+    try {
+      const entry = await brainGet('/api/entry', { id: id });
+      renderDrawer(entry);
+    } catch(e) {
+      drawerContent.innerHTML = '<p style="color:var(--danger);">Could not load entry.</p>';
+      drawer.classList.add('open');
+      drawerOverlay.classList.add('open');
+    }
+  }
+
+  function renderDrawer(entry) {
+    if (!entry) return;
+    const tags = (entry.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('');
+    drawerContent.innerHTML = `
+      <h2>${esc(entry.title)}</h2>
+      <div class="drawer-meta">${esc(entry.type || '')} · ${esc(entry.source || '')} · ${esc((entry.modified || entry.created) ? new Date((entry.modified || entry.created) * 1000).toLocaleDateString() : '')}</div>
+      ${entry.summary ? '<div class="drawer-summary"><strong>AI summary:</strong> ' + esc(entry.summary) + '</div>' : ''}
+      ${tags ? '<div class="drawer-tags">' + tags + '</div>' : ''}
+      ${entry.text ? '<div class="drawer-summary" style="margin-top:8px;white-space:pre-wrap;max-height:300px;overflow-y:auto;">' + esc(entry.text) + '</div>' : ''}
+      <div class="drawer-actions">
+        <button class="btn btn-primary btn-sm" id="drawer-open-btn">Open on PC</button>
+        <button class="btn btn-ghost btn-sm" id="drawer-reveal-btn">Show in folder</button>
+      </div>
+    `;
+    drawer.classList.add('open');
+    drawerOverlay.classList.add('open');
+
+    document.getElementById('drawer-open-btn').addEventListener('click', async () => {
+      try { await brainPost('/api/open', { id: entry.id, reveal: false }); } catch(e) {}
+    });
+    document.getElementById('drawer-reveal-btn').addEventListener('click', async () => {
+      try { await brainPost('/api/open', { id: entry.id, reveal: true }); } catch(e) {}
+    });
+  }
+
+  // Search
+  const searchInput = document.getElementById('search-input');
+  const searchResults = document.getElementById('search-results');
+
+  searchInput.addEventListener('input', function() {
+    clearTimeout(searchTimer);
+    const q = searchInput.value.trim();
+    if (!q) {
+      searchResults.classList.remove('open');
+      searchResults.innerHTML = '';
+      return;
+    }
+    searchTimer = setTimeout(() => doSearch(q), 250);
+  });
+
+  searchInput.addEventListener('blur', function() {
+    setTimeout(() => searchResults.classList.remove('open'), 200);
+  });
+  searchInput.addEventListener('focus', function() {
+    if (searchResults.children.length > 0) searchResults.classList.add('open');
+  });
+
+  async function doSearch(q) {
+    try {
+      const results = await brainGet('/api/search', { q });
+      renderSearchResults(results);
+    } catch(e) {
+      searchResults.innerHTML = '<div class="sr-item"><span class="sr-meta">Search failed</span></div>';
+      searchResults.classList.add('open');
+    }
+  }
+
+  function renderSearchResults(results) {
+    if (!results || results.length === 0) {
+      searchResults.innerHTML = '<div class="sr-item"><span class="sr-meta">No results</span></div>';
+      searchResults.classList.add('open');
+      return;
+    }
+    searchResults.innerHTML = results.slice(0, 20).map(r =>
+      `<div class="sr-item" data-id="${esc(r.id)}">
+        <div class="sr-title">${esc(r.title)}</div>
+        <div class="sr-meta">${esc(r.type || '')} · ${esc(r.source || '')}${r.snippet ? ' — ' + esc(r.snippet) : ''}</div>
+      </div>`
+    ).join('');
+    searchResults.classList.add('open');
+    searchResults.querySelectorAll('.sr-item[data-id]').forEach(el => {
+      el.addEventListener('mousedown', function(e) {
+        e.preventDefault();
+        openDetail(el.dataset.id);
+        searchResults.classList.remove('open');
+      });
+    });
+  }
+
+})();
+</script>
+</body>
+</html>
